@@ -83,6 +83,10 @@ const Api = {
   comprarIngresso: (dto) => apiRequest("/ingressos", { method: "POST", body: dto }),
   meusIngressos: () => apiRequest("/ingressos/meus"),
   cancelarIngresso: (id) => apiRequest(`/ingressos/${id}/cancelar`, { method: "PATCH" }),
+  planosClube: () => apiRequest("/clube/planos"),
+  minhaClube: () => apiRequest("/clube/minha"),
+  assinarClube: (plano) => apiRequest("/clube/assinar", { method: "POST", body: { plano } }),
+  resgatar: (recompensaId) => apiRequest("/clube/resgatar", { method: "POST", body: { recompensaId } }),
   pagarPagamento: (ref, dto) => apiRequest(`/pagamentos/${ref}/pagar`, { method: "POST", body: dto }),
   simularPagamento: (ref) => apiRequest(`/pagamentos/${ref}/simular`, { method: "POST" }),
   pagamentosPendentes: () => apiRequest("/pagamentos/pendentes"),
@@ -135,9 +139,10 @@ function montarHeader(paginaAtual) {
     { href: "newsletter.html", label: "Newsletter" },
     { href: "loja.html", label: "Loja" },
     { href: "planos.html", label: "Planos" },
+    { href: "clube.html", label: "Clube" },
   ];
   if (auth) {
-    paginas.push({ href: "meus-pedidos.html", label: "Meus pedidos" }, { href: "meus-produtos.html", label: "Meus produtos" }, { href: "meus-ingressos.html", label: "Meus ingressos" });
+    paginas.push({ href: "meus-pedidos.html", label: "Meus pedidos" }, { href: "meus-produtos.html", label: "Meus produtos" }, { href: "meus-ingressos.html", label: "Meus ingressos" }, { href: "meus-pontos.html", label: "Meus pontos" });
   }
   if (Session.ehModerador()) {
     paginas.push({ href: "moderar.html", label: "Moderar" }, { href: "qr.html", label: "QR codes" });

@@ -6,7 +6,7 @@
     let estado = { metodo: 1, escolherOutra: false };
 
     const NOME_METODO = { 1: "Pix", 2: "Boleto bancário", 3: "Cartão de crédito", 4: "Cartão de débito" };
-    const DESTINO = { 1: ["meus-pedidos.html", "Ver meus pedidos"], 2: ["planos.html", "Ver meu plano"], 3: ["meus-ingressos.html", "Ver meus ingressos"] };
+    const DESTINO = { 1: ["meus-pedidos.html", "Ver meus pedidos"], 2: ["planos.html", "Ver meu plano"], 3: ["meus-ingressos.html", "Ver meus ingressos"], 4: ["meus-pontos.html", "Ver meu Clube e meus pontos"] };
 
     const hora = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     const dia = (iso) => new Date(iso).toLocaleDateString("pt-BR");

@@ -24,10 +24,27 @@ public class CompraIngresso
     public int Quantidade { get; set; }
     public decimal PrecoUnitario { get; set; }
     public decimal Total { get; set; }
+
+    /// <summary>Valor abatido (desconto do Clube ou cupom). O Total já considera o desconto.</summary>
+    public decimal Desconto { get; set; }
+    public string? DescontoDescricao { get; set; }
     public string Codigo { get; set; } = string.Empty;
     public StatusIngresso Status { get; set; } = StatusIngresso.AguardandoPagamento;
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
     public DateTime? ConfirmadoEm { get; set; }
+}
+
+/// <summary>Desconto pedido na compra: do plano do Clube ("10" ou "50") ou um cupom resgatado com pontos. Um por compra.</summary>
+public record PedidoDesconto(string? Beneficio, string? Cupom);
+
+public record DescontoCalculado(string Chave, decimal Valor, string Descricao);
+
+/// <summary>Contrato com o módulo do Clube. Sem ele, ingressos são vendidos pelo preço cheio.</summary>
+public interface IDescontoIngresso
+{
+    Task<DescontoCalculado?> CalcularAsync(string usuarioId, PedidoDesconto pedido, decimal subtotal, decimal precoUnitario);
+    Task RegistrarUsoAsync(string usuarioId, int compraId, DescontoCalculado desconto);
+    Task LiberarAsync(int compraId);
 }
 
 public record IngressoDoUsuario(CompraIngresso Compra, string EventoTitulo, DateOnly Data, TimeOnly Horario, string Local);
@@ -48,15 +65,18 @@ public class IngressoService
     private readonly IIngressoRepository _repositorio;
     private readonly IEventoRepository _eventos;
     private readonly PagamentoService _pagamentos;
+    private readonly IDescontoIngresso? _descontos;
 
-    public IngressoService(IIngressoRepository repositorio, IEventoRepository eventos, PagamentoService pagamentos)
+    // IDescontoIngresso é opcional: sem o módulo do Clube não há descontos.
+    public IngressoService(IIngressoRepository repositorio, IEventoRepository eventos, PagamentoService pagamentos, IDescontoIngresso? descontos = null)
     {
         _repositorio = repositorio;
         _eventos = eventos;
         _pagamentos = pagamentos;
+        _descontos = descontos;
     }
 
-    public async Task<(CompraIngresso Compra, Pagamento? Pagamento)> ComprarAsync(string compradorId, string compradorNome, int eventoId, int quantidade)
+    public async Task<(CompraIngresso Compra, Pagamento? Pagamento)> ComprarAsync(string compradorId, string compradorNome, int eventoId, int quantidade, PedidoDesconto? desconto = null)
     {
         if (quantidade is < 1 or > MaximoPorCompra) throw new RegraDeNegocioException(TipoErro.Invalido, $"Escolha de 1 a {MaximoPorCompra} ingressos.");
 
@@ -64,19 +84,32 @@ public class IngressoService
         if (evento is null || evento.Status != StatusEvento.Aprovado) throw new RegraDeNegocioException(TipoErro.NaoEncontrado, "Evento não encontrado.");
         if (evento.Data < Evento.HojeBrasil()) throw new RegraDeNegocioException(TipoErro.Conflito, "Este evento já aconteceu.");
 
+        var subtotal = evento.Preco * quantidade;
+        DescontoCalculado? abatimento = null;
+        if (desconto is not null && (!string.IsNullOrWhiteSpace(desconto.Beneficio) || !string.IsNullOrWhiteSpace(desconto.Cupom)))
+        {
+            if (_descontos is null) throw new RegraDeNegocioException(TipoErro.Indisponivel, "Os descontos ainda não estão ativados nesta plataforma.");
+            if (evento.Preco <= 0) throw new RegraDeNegocioException(TipoErro.Invalido, "Evento gratuito não precisa de desconto.");
+            abatimento = await _descontos.CalcularAsync(compradorId, desconto, subtotal, evento.Preco);
+        }
+
+        var valorDesconto = Math.Min(abatimento?.Valor ?? 0, subtotal);
         var compra = new CompraIngresso
         {
             EventoId = eventoId, CompradorId = compradorId, CompradorNome = compradorNome, Quantidade = quantidade,
-            PrecoUnitario = evento.Preco, Total = evento.Preco * quantidade,
+            PrecoUnitario = evento.Preco, Desconto = valorDesconto, DescontoDescricao = abatimento?.Descricao,
+            Total = subtotal - valorDesconto,
             Codigo = Convert.ToHexString(RandomNumberGenerator.GetBytes(5))
         };
 
-        if (evento.Preco <= 0)
+        // Evento gratuito, ou desconto que cobre tudo: o ingresso sai na hora, sem pagamento.
+        if (compra.Total <= 0)
         {
             compra.Status = StatusIngresso.Confirmado;
             compra.ConfirmadoEm = DateTime.UtcNow;
             await _repositorio.AdicionarAsync(compra);
             await _repositorio.SalvarAlteracoesAsync();
+            if (abatimento is not null) await _descontos!.RegistrarUsoAsync(compradorId, compra.Id, abatimento);
             return (compra, null);
         }
 
@@ -84,6 +117,7 @@ public class IngressoService
 
         await _repositorio.AdicionarAsync(compra);
         await _repositorio.SalvarAlteracoesAsync();
+        if (abatimento is not null) await _descontos!.RegistrarUsoAsync(compradorId, compra.Id, abatimento);
         try
         {
             var pagamento = await _pagamentos.CriarAsync(TipoPagamento.Ingresso, compra.Id, compradorId, compradorNome,
@@ -94,6 +128,7 @@ public class IngressoService
         {
             compra.Status = StatusIngresso.Cancelado;
             await _repositorio.SalvarAlteracoesAsync();
+            if (_descontos is not null) await _descontos.LiberarAsync(compra.Id);
             throw;
         }
     }
@@ -109,6 +144,7 @@ public class IngressoService
         compra.Status = StatusIngresso.Cancelado;
         await _repositorio.SalvarAlteracoesAsync();
         await _pagamentos.CancelarPendenteDoAlvoAsync(TipoPagamento.Ingresso, compra.Id);
+        if (_descontos is not null) await _descontos.LiberarAsync(compra.Id);
     }
 }
 

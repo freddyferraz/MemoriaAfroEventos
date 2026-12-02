@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clube — Conecta Cultura</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;700&display=swap" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/newsletter.css" />
+  <link rel="stylesheet" href="css/modulos.css" />
+  <link rel="stylesheet" href="css/loja.css" />
+</head>
+<body data-pagina="clube.html">
+  <header id="site-header" class="site-header"></header>
+  <div class="page-heading">
+    <h1>Clube Conecta Cultura</h1>
+    <p class="page-subtitle">Descontos em ingressos, pontos de fidelidade e recompensas para quem vive a cultura da região. Todos podem conhecer o programa; para assinar é preciso ter conta.</p>
+  </div>
+  <div class="container" style="padding-bottom:72px">
+    <div id="meu-clube"></div>
+    <h2>Escolha o seu plano</h2>
+    <div class="planos-grid" id="planos"><div class="empty-state">Carregando...</div></div>
+
+    <h2 style="margin-top:36px">Como funcionam os pontos</h2>
+    <div class="msg-box" style="text-align:left">
+      <ul style="margin:0;padding-left:18px" id="regras-pontos"></ul>
+    </div>
+
+    <h2 style="margin-top:36px">O que dá para trocar</h2>
+    <div class="planos-grid" id="recompensas"></div>
+    <p class="form-hint" style="margin-top:14px">Os pontos são creditados todo mês, enquanto a assinatura estiver ativa. Para trocar pontos é preciso ter o Clube ativo; se a assinatura vencer, seus pontos ficam guardados.</p>
+  </div>
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="js/shared.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/loja-comum.js"></script>
+  <script src="js/clube.js"></script>
+</body>
+</html>

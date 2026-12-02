@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using TechFlow.Eventos.Core.Clube;
 using TechFlow.Eventos.Core.Demonstracao;
 using TechFlow.Eventos.Core.Imagens;
 using TechFlow.Eventos.Core.Ingressos;
@@ -35,6 +36,7 @@ public static class DadosDemonstracao
 
         await GarantirLojaAsync(db, vendedor);
         await GarantirComprasAsync(db, comprador, vendedor);
+        await GarantirClubeAsync(db, comprador);
     }
 
     /// <summary>
@@ -242,6 +244,97 @@ public static class DadosDemonstracao
         }
 
         db.Pagamentos.Add(Cobranca(TipoPagamento.Assinatura, assinatura.Id, 40m, "Plano Intermediário: 30 dias", MetodoPagamento.CartaoCredito, StatusPagamento.Pago, 1, TimeSpan.FromDays(5)));
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Clube de exemplo para a conta de demonstração: plano anual ativo, pontos mensais e de compras, cupom e ativação resgatados e um
+    /// ingresso comprado com 10% de desconto do plano (o 50% fica disponível). Todos os dados de pagamento são fictícios. Só cria uma vez.
+    /// </summary>
+    private static async Task GarantirClubeAsync(AppDbContext db, ApplicationUser comprador)
+    {
+        if (await db.AssinaturasClube.AnyAsync(a => a.UsuarioId == comprador.Id)) return;
+
+        var agora = DateTime.UtcNow;
+        var assinatura = new AssinaturaClube
+        {
+            UsuarioId = comprador.Id, Plano = PlanoClube.Anual, Status = StatusAssinaturaClube.Ativa,
+            CriadaEm = agora.AddDays(-65), InicioEm = agora.AddDays(-65), ValidaAte = agora.AddDays(300)
+        };
+        db.AssinaturasClube.Add(assinatura);
+
+        // Ingresso com 10% de desconto do Clube (usado neste mês: o benefício volta no dia 1º; o de 50% está disponível).
+        var evento = await db.Eventos.FirstOrDefaultAsync(e => e.ContatoEnvio == CatalogoDemo.ContatoDemo && e.Titulo == "Exposição fotográfica Raízes");
+        CompraIngresso? compra = null;
+        if (evento is not null)
+        {
+            compra = new CompraIngresso
+            {
+                EventoId = evento.Id, CompradorId = comprador.Id, CompradorNome = comprador.NomeCompleto, Quantidade = 2,
+                PrecoUnitario = evento.Preco, Desconto = evento.Preco * 2 * 0.10m, DescontoDescricao = "Clube: 10% de desconto",
+                Total = evento.Preco * 2 * 0.90m, Codigo = Convert.ToHexString(RandomNumberGenerator.GetBytes(5)),
+                Status = StatusIngresso.Confirmado, CriadoEm = agora.AddHours(-3), ConfirmadoEm = agora.AddHours(-3).AddMinutes(2)
+            };
+            db.ComprasIngresso.Add(compra);
+        }
+
+        await db.SaveChangesAsync(); // gera os ids
+
+        string Codigo() => Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+        db.Pagamentos.Add(new Pagamento
+        {
+            Referencia = Codigo(), Tipo = TipoPagamento.Clube, AlvoId = assinatura.Id, UsuarioId = comprador.Id, UsuarioNome = comprador.NomeCompleto,
+            Valor = 180m, Descricao = "Clube Anual: 365 dias", Status = StatusPagamento.Pago, Gateway = "simulado",
+            CriadoEm = agora.AddDays(-65), PagoEm = agora.AddDays(-65).AddMinutes(2), Metodo = MetodoPagamento.CartaoCredito, Parcelas = 12, FinalCartao = "1111"
+        });
+
+        if (compra is not null)
+        {
+            db.Pagamentos.Add(new Pagamento
+            {
+                Referencia = Codigo(), Tipo = TipoPagamento.Ingresso, AlvoId = compra.Id, UsuarioId = comprador.Id, UsuarioNome = comprador.NomeCompleto,
+                Valor = compra.Total, Descricao = $"Ingresso: {evento!.Titulo} (x2)", Status = StatusPagamento.Pago, Gateway = "simulado",
+                CriadoEm = compra.CriadoEm, PagoEm = compra.ConfirmadoEm, Metodo = MetodoPagamento.CartaoCredito, Parcelas = 1, FinalCartao = "1111"
+            });
+            db.UsosBeneficio.Add(new UsoBeneficio { UsuarioId = comprador.Id, Tipo = TipoBeneficio.Desconto10, CompraIngressoId = compra.Id, UsadoEm = agora.AddHours(-3) });
+        }
+
+        // Pontos: um crédito por mês desde o início e pontos de compras.
+        var plano = CatalogoClube.Obter(PlanoClube.Anual)!;
+        for (var m = 2; m >= 0; m--)
+        {
+            var data = agora.AddDays(-30 * m);
+            db.MovimentosPontos.Add(new MovimentoPontos
+            {
+                UsuarioId = comprador.Id, Pontos = plano.PontosPorMes, Tipo = TipoMovimento.Mensal, Chave = $"mensal:{RegrasClube.Mes(data)}",
+                Descricao = $"Pontos do mês ({plano.Nome})", CriadoEm = data
+            });
+        }
+
+        void Pontos(int pontos, string chave, string descricao, TimeSpan atras) => db.MovimentosPontos.Add(new MovimentoPontos
+        {
+            UsuarioId = comprador.Id, Pontos = pontos, Tipo = TipoMovimento.Compra, Chave = chave, Descricao = descricao, CriadoEm = agora - atras
+        });
+        Pontos(96, "compra:demo-pedido", "Pontos da compra: Café especial torrado 250 g (x2)", TimeSpan.FromDays(4));
+        Pontos(45, "compra:demo-festival", "Pontos da compra: Ingresso Festival do Café e da Memória (x2)", TimeSpan.FromDays(2));
+        Pontos(37, "compra:demo-choro", "Pontos da compra: Ingresso Noite de choro e samba", TimeSpan.FromDays(1));
+
+        void Trocar(string codigo, int recompensaId, TimeSpan atras)
+        {
+            var r = CatalogoClube.ObterRecompensa(recompensaId)!;
+            db.Resgates.Add(new Resgate
+            {
+                UsuarioId = comprador.Id, RecompensaId = r.Id, Tipo = r.Tipo, Titulo = r.Titulo, Valor = r.Valor, Pontos = r.Pontos, Codigo = codigo,
+                CriadoEm = agora - atras, ValidoAte = agora - atras + TimeSpan.FromDays(CatalogoClube.ValidadeResgateDias)
+            });
+            db.MovimentosPontos.Add(new MovimentoPontos
+            {
+                UsuarioId = comprador.Id, Pontos = -r.Pontos, Tipo = TipoMovimento.Resgate, Chave = $"resgate:{codigo}", Descricao = $"Resgate: {r.Titulo}", CriadoEm = agora - atras
+            });
+        }
+        Trocar("A1B2C3D4", 1, TimeSpan.FromDays(6)); // cupom de R$ 10 ainda disponível
+        Trocar("E5F6A7B8", 4, TimeSpan.FromDays(3)); // ativação em evento
+
         await db.SaveChangesAsync();
     }
 

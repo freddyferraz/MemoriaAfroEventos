@@ -42,6 +42,8 @@ public static class IngressosModelConfig
             c.HasIndex(x => x.Codigo).IsUnique();
             c.Property(x => x.PrecoUnitario).HasPrecision(12, 2);
             c.Property(x => x.Total).HasPrecision(12, 2);
+            c.Property(x => x.Desconto).HasPrecision(12, 2);
+            c.Property(x => x.DescontoDescricao).HasMaxLength(200);
             c.HasIndex(x => x.CompradorId);
             c.HasOne<Evento>().WithMany().HasForeignKey(x => x.EventoId).OnDelete(DeleteBehavior.Restrict);
             c.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CompradorId).OnDelete(DeleteBehavior.Cascade);

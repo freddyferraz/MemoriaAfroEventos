@@ -22,6 +22,17 @@ Com `Seed:EventosDemo=true` (variável `Seed__EventosDemo`), a plataforma se man
 - **Contas de demonstração:** `comprador.demo@conectacultura.exemplo` e `vendedor.demo@conectacultura.exemplo`. Defina `Seed__DemoSenha` (8+ caracteres, maiúscula, minúscula e número) para poder entrar nelas na apresentação; sem isso, a senha é aleatória e ninguém entra.
 - Os dados de demonstração só são criados quando faltam; não duplicam. Boletos pendentes de demonstração têm o vencimento renovado automaticamente. Em produção real, mantenha `Seed__EventosDemo=false`.
 
+### Fase 7: Clube de benefícios (assinatura, pontos e resgates)
+
+Módulo `Clube` (`AddClubeModule`), integrado ao pagamento e aos ingressos:
+
+- **Planos** (`clube.html`): **Clube Mensal** (R$ 20,00 por 30 dias) e **Clube Anual** (R$ 15,00 por mês, cobrados R$ 180,00 por ano; no cartão de crédito dá 12 x R$ 15,00). Todos veem os planos; assinar exige conta. Os planos usam as mesmas formas de pagamento (cartão, Pix e boleto) e convivem com os planos de organizador. Para mudar valores, pontos ou benefícios, edite `CatalogoClube` em `Core/Clube/Clube.cs`.
+- **Descontos em ingressos:** 10% em um evento por mês (os dois planos) e 50% em um evento a cada 5 meses (plano anual). Na compra do ingresso, a pessoa escolhe um desconto por compra: do plano ou um cupom. O mês é o mês civil em Brasília; compra cancelada devolve o desconto.
+- **Pontos de fidelidade:** crédito mensal automático (100 pontos no mensal, 150 no anual) por um serviço em segundo plano que roda ao iniciar e a cada 6 horas, e recupera meses que faltarem sem duplicar. Compras pagas de ingressos e produtos também rendem pontos (1 por R$ 1 no mensal, 1,5 no anual).
+- **Resgates:** cupom de R$ 10 (200 pontos), cupom de R$ 25 (450), ingresso cortesia de até R$ 30 (600) e ativações em eventos (300 e 500). Trocar pontos exige o Clube ativo; os cupons valem 90 dias. Tudo em `meus-pontos.html`.
+- **Demonstração:** a conta `comprador.demo@conectacultura.exemplo` já vem com o Clube Anual ativo, pontos, cupom e ativação resgatados e um ingresso com 10% de desconto.
+- **Migration:** `dotnet ef migrations add AdicionaClubeDeBeneficios --project TechFlow.Eventos.Infra --startup-project TechFlow.Eventos.Api`
+
 ### Fase 6: ingressos e formas de pagamento
 
 - **Ingressos** (página do evento): quem está logado compra de 1 a 10 ingressos do evento; evento gratuito gera o ingresso na hora. Os ingressos aparecem em `meus-ingressos.html` com um QR code por ingresso. Sem login, a página mostra um convite para entrar ou criar conta.

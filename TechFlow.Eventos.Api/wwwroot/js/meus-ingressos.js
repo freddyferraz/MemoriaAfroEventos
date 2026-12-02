@@ -16,7 +16,7 @@
                     <h3 style="margin-bottom:4px"><a href="evento.html?id=${i.eventoId}">${escapeHtml(i.evento)}</a></h3>
                     <div class="ev-meta">${escapeHtml(quando)}</div>
                     <div class="ev-meta">${escapeHtml(i.local)}</div>
-                    <div class="ev-meta">${i.quantidade} ${i.quantidade === 1 ? "ingresso" : "ingressos"}, ${i.total > 0 ? Loja.moeda(i.total) : "gratuito"}</div>
+                    <div class="ev-meta">${i.quantidade} ${i.quantidade === 1 ? "ingresso" : "ingressos"}, ${i.total > 0 ? Loja.moeda(i.total) : "gratuito"}${i.desconto > 0 ? ` (desconto de ${Loja.moeda(i.desconto)}: ${escapeHtml(i.descontoDescricao || "")})` : ""}</div>
                     <span class="chip-status ${confirmado ? "" : "alerta"}">${confirmado ? "Confirmado" : "Aguardando pagamento"}</span>
                     ${acoes}
                 </div>

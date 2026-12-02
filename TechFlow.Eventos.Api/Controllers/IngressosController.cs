@@ -13,6 +13,12 @@ public class ComprarIngressoDto
 {
     [Range(1, int.MaxValue)] public int EventoId { get; set; }
     [Range(1, 10)] public int Quantidade { get; set; } = 1;
+
+    /// <summary>Desconto do plano do Clube: "10" ou "50". Opcional; não combina com cupom.</summary>
+    [MaxLength(3)] public string? Beneficio { get; set; }
+
+    /// <summary>Código de cupom resgatado com pontos. Opcional; não combina com Beneficio.</summary>
+    [MaxLength(20)] public string? Cupom { get; set; }
 }
 
 /// <summary>Ingressos de eventos. Comprar exige conta; evento gratuito gera o ingresso na hora.</summary>
@@ -39,10 +45,11 @@ public class IngressosController : ControllerBase
     {
         try
         {
-            var (compra, pagamento) = await _ingressos.ComprarAsync(UsuarioId, UsuarioNome, dto.EventoId, dto.Quantidade);
+            var (compra, pagamento) = await _ingressos.ComprarAsync(UsuarioId, UsuarioNome, dto.EventoId, dto.Quantidade,
+                new PedidoDesconto(dto.Beneficio, dto.Cupom));
             return StatusCode(StatusCodes.Status201Created, new
             {
-                compraId = compra.Id, gratuito = pagamento is null, codigo = compra.Codigo,
+                compraId = compra.Id, gratuito = pagamento is null, codigo = compra.Codigo, desconto = compra.Desconto, total = compra.Total,
                 referencia = pagamento?.Referencia, urlPagamento = pagamento?.UrlPagamento
             });
         }
@@ -64,7 +71,7 @@ public class IngressosController : ControllerBase
             lista.Add(new
             {
                 i.Compra.Id, i.Compra.EventoId, evento = i.EventoTitulo, data = i.Data, horario = i.Horario, local = i.Local,
-                i.Compra.Quantidade, i.Compra.PrecoUnitario, i.Compra.Total, status = i.Compra.Status, i.Compra.CriadoEm,
+                i.Compra.Quantidade, i.Compra.PrecoUnitario, i.Compra.Total, i.Compra.Desconto, i.Compra.DescontoDescricao, status = i.Compra.Status, i.Compra.CriadoEm,
                 codigo = i.Compra.Status == StatusIngresso.Confirmado ? i.Compra.Codigo : null,
                 urlPagamento = url
             });

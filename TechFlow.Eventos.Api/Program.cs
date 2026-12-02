@@ -9,6 +9,7 @@ using Microsoft.OpenApi.Models;
 using TechFlow.Eventos.Infra;
 using TechFlow.Eventos.Infra.Avaliacoes;
 using TechFlow.Eventos.Infra.Calendario;
+using TechFlow.Eventos.Infra.Clube;
 using TechFlow.Eventos.Infra.Data;
 using TechFlow.Eventos.Infra.Ingressos;
 using TechFlow.Eventos.Infra.Loja;
@@ -51,6 +52,7 @@ builder.Services.AddRecomendacoesModule();
 builder.Services.AddPagamentosModule(builder.Configuration);
 builder.Services.AddLojaModule();
 builder.Services.AddPlanosModule();
+builder.Services.AddClubeModule();
 builder.Services.AddIngressosModule();
 builder.Services.AddDemonstracao(builder.Configuration);
 

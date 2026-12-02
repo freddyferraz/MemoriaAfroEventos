@@ -4,7 +4,8 @@ public enum TipoPagamento
 {
     Pedido = 1,
     Assinatura = 2,
-    Ingresso = 3
+    Ingresso = 3,
+    Clube = 4
 }
 
 public enum MetodoPagamento
